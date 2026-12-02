@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma.js'
 import { asyncHandler, AppError } from '../lib/errors.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { validate } from '../middleware/validate.js'
-import { saveCv, uploadCv } from '../lib/upload.js'
+import { saveCv, saveImage, uploadCv, uploadImage } from '../lib/upload.js'
 import { decryptField, encryptField } from '../lib/crypto.js'
 import { serializeExperience, serializeSkill } from '../lib/serialize.js'
 
@@ -42,6 +42,7 @@ async function loadProfile(postulanteId: number) {
     correo: profile.correo,
     telefono: profile.telefono ?? '',
     ubicacion: decryptField(profile.ubicacion) ?? '',
+    foto: profile.foto ?? null,
     cvFileName: profile.cv?.nombre ?? null,
     experiences,
     technicalSkills,
@@ -58,6 +59,13 @@ async function loadProfile(postulanteId: number) {
 const handleUpload: RequestHandler = (req, res, next) => {
   uploadCv.single('cv')(req, res, (err: unknown) => {
     if (err) return next(new AppError(400, 'UPLOAD', err instanceof Error ? err.message : 'Error al subir archivo'))
+    next()
+  })
+}
+
+const handlePhotoUpload: RequestHandler = (req, res, next) => {
+  uploadImage.single('photo')(req, res, (err: unknown) => {
+    if (err) return next(new AppError(400, 'UPLOAD', err instanceof Error ? err.message : 'Error al subir la imagen'))
     next()
   })
 }
@@ -95,6 +103,18 @@ router.post('/cv', handleUpload, asyncHandler(async (req, res) => {
   })
   await prisma.postulante.update({ where: { id: req.auth!.id }, data: { cvId: cv.id } })
   res.status(201).json({ cvFileName: cv.nombre })
+}))
+
+router.post('/photo', handlePhotoUpload, asyncHandler(async (req, res) => {
+  if (!req.file) throw new AppError(400, 'VALIDATION', 'Sube una imagen PNG, JPG o WebP')
+  const { url } = await saveImage(req.file, 'avatars')
+  await prisma.postulante.update({ where: { id: req.auth!.id }, data: { foto: url } })
+  res.status(201).json({ foto: url })
+}))
+
+router.delete('/photo', asyncHandler(async (req, res) => {
+  await prisma.postulante.update({ where: { id: req.auth!.id }, data: { foto: null } })
+  res.json({ foto: null })
 }))
 
 const skillSchema = z.object({

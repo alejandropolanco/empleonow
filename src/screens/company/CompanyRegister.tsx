@@ -1,41 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Logo from "@/components/Logo";
+import { AuthLayout, AuthTextField } from "@/components/AuthLayout";
 import { Turnstile } from "@/components/Turnstile";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-  required = true,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  placeholder?: string;
-  required?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-        {label}
-        {!required && <span className="normal-case tracking-normal text-slate-400"> (opcional)</span>}
-      </label>
-      <input
-        type={type}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-600 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-white dark:bg-slate-700"
-      />
-    </div>
-  );
-}
 
 export default function CompanyRegister() {
   const navigate = useNavigate();
@@ -78,80 +46,113 @@ export default function CompanyRegister() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-blue-950 flex transition-colors duration-300">
-      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-blue-600 to-blue-800 flex-col justify-between p-12">
-        <Logo size="lg" />
-        <div>
-          <h2 className="font-display text-4xl text-white font-bold leading-tight mb-4">
-            Publica tus vacantes
-            <br />
-            y encuentra talento.
-          </h2>
-          <ul className="space-y-3">
-            {[
-              "Publica ofertas en minutos",
-              "Recibe postulaciones con CV",
-              "Gestiona el estado de cada candidato",
-            ].map((t) => (
-              <li key={t} className="flex items-center gap-2 text-blue-100 text-sm">
-                <span className="text-green-400">✓</span> {t}
-              </li>
-            ))}
-          </ul>
+    <AuthLayout
+      title="Registra tu empresa"
+      subtitle="Crea la cuenta para publicar vacantes y gestionar postulantes."
+      eyebrow="Panel empresas"
+      heroTitle="Publica tus vacantes y encuentra talento."
+      heroText="Miles de candidatos revisan nuevas vacantes cada día. Un perfil completo genera más postulaciones."
+      steps={[
+        { label: "Perfil de la empresa", active: true },
+        { label: "Documentos legales" },
+        { label: "Revisión y aprobación" },
+      ]}
+      backAction={
+        <button
+          type="button"
+          onClick={() => navigate("/register")}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+        >
+          ← Soy candidato
+        </button>
+      }
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <AuthTextField
+          label="Nombre de la empresa"
+          icon="building"
+          autoComplete="organization"
+          placeholder="TechSoluciones SAS"
+          value={nombreEmpresa}
+          onChange={setNombreEmpresa}
+        />
+        <AuthTextField
+          label="NIT"
+          icon="building"
+          placeholder="900.123.456-7"
+          value={nit}
+          onChange={setNit}
+        />
+        <AuthTextField
+          label="Correo corporativo"
+          icon="mail"
+          type="email"
+          autoComplete="email"
+          placeholder="rrhh@empresa.com"
+          value={correo}
+          onChange={setCorreo}
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <AuthTextField
+            label="Teléfono"
+            icon="phone"
+            optional
+            placeholder="601 123 4567"
+            value={telefono}
+            onChange={setTelefono}
+          />
+          <AuthTextField
+            label="Sector"
+            icon="location"
+            optional
+            placeholder="Tecnología"
+            value={sector}
+            onChange={setSector}
+          />
         </div>
-        <p className="text-blue-300 text-xs">© 2026 EmpleoNow</p>
-      </div>
+        <AuthTextField
+          label="Contraseña"
+          icon="lock"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Mínimo 8 caracteres"
+          value={contrasena}
+          onChange={setContrasena}
+        />
 
-      <div className="flex-1 flex items-center justify-center p-6 relative">
-        <div className="w-full max-w-sm">
-          <div className="flex justify-center mb-6">
-            <Logo size="lg" />
-          </div>
-          <button
-            onClick={() => navigate("/register")}
-            className="flex items-center gap-1 text-slate-500 dark:text-slate-400 text-sm mb-6 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
-          >
-            ← Soy candidato
-          </button>
+        <Turnstile onToken={setTurnstileToken} resetSignal={turnstileReset} />
 
-          <h2 className="font-display text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-            Registra tu empresa
-          </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-            Crea la cuenta para publicar vacantes y gestionar postulantes.
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-12 w-full rounded-[10px] bg-primary text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-55"
+        >
+          {loading ? "Creando cuenta..." : "Crear cuenta de empresa"}
+        </button>
+
+        {error && (
+          <p className="rounded-[10px] border border-danger/40 bg-danger-light px-3 py-2.5 text-xs text-danger">
+            {error}
           </p>
+        )}
 
-          <div className="flex flex-col gap-4">
-            <Field label="Nombre de la empresa" value={nombreEmpresa} onChange={setNombreEmpresa} placeholder="TechSoluciones SAS" />
-            <Field label="NIT" value={nit} onChange={setNit} placeholder="900.123.456-7" />
-            <Field label="Correo corporativo" type="email" value={correo} onChange={setCorreo} placeholder="rrhh@empresa.com" />
-            <Field label="Teléfono" value={telefono} onChange={setTelefono} placeholder="601 123 4567" required={false} />
-            <Field label="Sector" value={sector} onChange={setSector} placeholder="Tecnología" required={false} />
-            <Field label="Contraseña" type="password" value={contrasena} onChange={setContrasena} placeholder="Mínimo 8 caracteres" />
-
-            <Turnstile onToken={setTurnstileToken} resetSignal={turnstileReset} />
-
-            <button
-              onClick={submit}
-              disabled={loading}
-              className="w-full py-3.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-all disabled:opacity-60"
-            >
-              {loading ? "CREANDO..." : "CREAR CUENTA DE EMPRESA"}
-            </button>
-
-            {error && (
-              <p className="text-xs text-red-600 bg-red-50 dark:bg-red-900/30 rounded-xl px-3 py-2">{error}</p>
-            )}
-
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-              ¿Ya tienes cuenta?{" "}
-              <button onClick={() => navigate("/login")} className="text-blue-600 font-medium hover:underline">
-                Inicia sesión
-              </button>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+        <p className="text-center text-xs text-muted">
+          ¿Ya tienes cuenta?{" "}
+          <button
+            type="button"
+            onClick={() => navigate("/login")}
+            className="font-semibold text-primary hover:underline"
+          >
+            Inicia sesión
+          </button>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }

@@ -179,6 +179,7 @@ export function serializeCompanyApplicant(p: ApplicantWithRels) {
     id: p.id,
     name: `${candidate.nombres} ${candidate.apellidos}`.trim(),
     email: candidate.correo,
+    foto: candidate.foto ?? null,
     phone: candidate.telefono ?? '',
     address: decryptField(candidate.ubicacion) ?? '',
     appliedDate: formatDate(p.fechaCreacion),

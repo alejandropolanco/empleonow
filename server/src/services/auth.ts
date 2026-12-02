@@ -14,8 +14,8 @@ import { decryptField } from '../lib/crypto.js'
 export const REFRESH_COOKIE = 'en_refresh'
 
 type Profile =
-  | Pick<Postulante, 'id' | 'correo' | 'contrasena' | 'nombres' | 'apellidos' | 'telefono' | 'ubicacion' | 'estado'>
-  | Pick<Empresa, 'id' | 'correo' | 'contrasena' | 'nombreEmpresa' | 'estado'>
+  | Pick<Postulante, 'id' | 'correo' | 'contrasena' | 'nombres' | 'apellidos' | 'telefono' | 'ubicacion' | 'foto' | 'estado'>
+  | Pick<Empresa, 'id' | 'correo' | 'contrasena' | 'nombreEmpresa' | 'logo' | 'estado'>
   | { id: number; correo: string; contrasena: string; estado: string }
 
 export interface Account {
@@ -46,10 +46,17 @@ export function serializeUser(account: Account): Record<string, unknown> {
       apellidos: (p as Postulante).apellidos,
       telefono: (p as Postulante).telefono ?? null,
       ubicacion: decryptField((p as Postulante).ubicacion),
+      foto: (p as Postulante).foto ?? null,
     }
   }
   if (account.role === 'empresa') {
-    return { id: p.id, role: 'empresa', correo: p.correo, nombre: (p as Empresa).nombreEmpresa }
+    return {
+      id: p.id,
+      role: 'empresa',
+      correo: p.correo,
+      nombre: (p as Empresa).nombreEmpresa,
+      logo: (p as Empresa).logo ?? null,
+    }
   }
   return { id: p.id, role: 'admin', correo: p.correo, nombre: 'Administrador' }
 }

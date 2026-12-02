@@ -35,3 +35,6 @@ Thumbs.db
 
 # Grafo local de Graphify (se genera en cada máquina, no se versiona)
 graphify-out/
+
+# Referencias visuales descargadas de Figma (solo para diseño local)
+figma_images/

@@ -98,6 +98,8 @@ export interface AuthUser {
   nombre?: string;
   telefono?: string | null;
   ubicacion?: string | null;
+  foto?: string | null;
+  logo?: string | null;
 }
 
 export interface Profile {
@@ -107,6 +109,7 @@ export interface Profile {
   correo: string;
   telefono: string;
   ubicacion: string;
+  foto: string | null;
   cvFileName: string | null;
   experiences: { id: number; role: string; company: string; period: string }[];
   technicalSkills: { id: number; name: string; level: string }[];
@@ -167,6 +170,7 @@ export interface CompanyApplicant {
   id: number;
   name: string;
   email: string;
+  foto: string | null;
   phone: string;
   address: string;
   appliedDate: string;
@@ -276,6 +280,14 @@ export const api = {
     form.append("cv", file);
     return request("/profile/cv", { method: "POST", body: form });
   },
+  uploadPhoto(file: File): Promise<{ foto: string }> {
+    const form = new FormData();
+    form.append("photo", file);
+    return request("/profile/photo", { method: "POST", body: form });
+  },
+  deletePhoto(): Promise<{ foto: null }> {
+    return request("/profile/photo", { method: "DELETE" });
+  },
   completeProfile(data: {
     telefono?: string;
     ubicacion?: string;
@@ -310,6 +322,14 @@ export const api = {
   },
   patchCompanyProfile(data: Partial<Pick<CompanyProfile, "nombreEmpresa" | "telefono" | "sector" | "descripcion" | "direccion" | "logo">>): Promise<{ company: CompanyProfile }> {
     return request("/company/profile", { method: "PATCH", body: JSON.stringify(data) });
+  },
+  uploadCompanyLogo(file: File): Promise<{ company: CompanyProfile }> {
+    const form = new FormData();
+    form.append("logo", file);
+    return request("/company/profile/logo", { method: "POST", body: form });
+  },
+  deleteCompanyLogo(): Promise<{ company: CompanyProfile }> {
+    return request("/company/profile/logo", { method: "DELETE" });
   },
   companyVacancies(): Promise<{ vacancies: CompanyVacancy[] }> {
     return request("/company/vacancies");

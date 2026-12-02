@@ -1,103 +1,97 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import Logo from "@/components/Logo"
+import { AuthLayout, AuthTextField } from "@/components/AuthLayout"
 import { Turnstile } from "@/components/Turnstile"
 import { useTheme } from "@/lib/theme"
 import { useAuth } from "@/lib/auth"
 import { ApiError } from "@/lib/api"
 
-function Input({
-  label,
-  type = "text",
-  placeholder,
-  value,
-  onChange,
-}: {
-  label: string
-  type?: string
-  placeholder?: string
-  value: string
-  onChange: (v: string) => void
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-        {label}
-      </label>
-      <input
-        type={type}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-600 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-white dark:bg-slate-700"
-      />
-    </div>
-  )
-}
-
 function SocialButtons() {
   const [hint, setHint] = useState<string | null>(null)
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex gap-3 justify-center">
+      <div className="flex justify-center gap-2.5">
         {[
           { label: "f", bg: "#1877f2" },
-          { label: "X", bg: "#000000" },
+          { label: "X", bg: "#0f172a" },
           { label: "G", bg: "#ea4335" },
         ].map((s) => (
           <button
             key={s.label}
+            type="button"
             onClick={() => setHint("Inicio de sesión social disponible próximamente")}
-            className="w-11 h-11 rounded-full flex items-center justify-center text-white text-sm font-bold transition hover:opacity-80"
+            className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white transition hover:opacity-85"
             style={{ background: s.bg }}
+            aria-label={`Continuar con ${s.label}`}
           >
             {s.label}
           </button>
         ))}
       </div>
-      {hint && <span className="text-xs text-slate-400">{hint}</span>}
+      {hint && <span className="text-xs text-muted">{hint}</span>}
     </div>
   )
 }
 
-/* ─── Splash ─────────────────────────────────────────────────── */
+function Divider({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="h-px flex-1 bg-border" />
+      <span className="text-[11px] uppercase tracking-wider text-muted">{label}</span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <p className="flex items-start gap-2 rounded-[10px] border border-danger/40 bg-danger-light px-3 py-2.5 text-xs leading-relaxed text-danger">
+      <span className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full border border-current text-[9px] font-bold">
+        !
+      </span>
+      {message}
+    </p>
+  )
+}
+
+/* ─── Splash / portada ───────────────────────────────────────── */
 export function SplashScreen() {
   const navigate = useNavigate()
   const { theme } = useTheme()
   const isDark = theme === "dark"
 
   return (
-    <div
-      className={`min-h-screen flex flex-col items-center justify-center gap-6 p-8 relative transition-colors duration-300 ${
-        isDark ? "bg-black" : "bg-gradient-to-br from-blue-600 to-blue-800"
-      }`}
-    >
-      {/* Logo — no white block in dark mode */}
-      <div className={`rounded-3xl p-4 shadow-2xl ${isDark ? "" : "bg-white"}`}>
-        <Logo size="xl" />
+    <div className="auth-hero flex min-h-screen flex-col items-center justify-center gap-8 p-8">
+      <span className="auth-hero-wave w1" aria-hidden="true" />
+      <span className="auth-hero-wave w2" aria-hidden="true" />
+      <span className="auth-hero-wave w3" aria-hidden="true" />
+
+      <div className="relative z-10 flex flex-col items-center gap-3 text-center">
+        <Logo size="xl" tone={isDark ? "light" : "auto"} />
+        <p className="max-w-xs text-sm text-muted">
+          Donde empiezan las oportunidades.
+        </p>
       </div>
 
-      <div className="flex flex-col gap-3 w-full max-w-xs mt-4">
-        {/* Iniciar sesión: always white bg, text black in dark */}
+      <div className="relative z-10 flex w-full max-w-[340px] flex-col gap-3">
         <button
           onClick={() => navigate("/login")}
-          className={`w-full py-4 bg-white rounded-2xl font-semibold text-sm shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5 ${
-            isDark ? "text-black" : "text-blue-600"
-          }`}
+          className="h-12 w-full rounded-[10px] bg-primary text-sm font-bold text-white shadow-lg transition hover:bg-primary-dark"
         >
           Iniciar sesión
         </button>
-
-        {/* Regístrate: dark → black bg + white border + white text */}
         <button
           onClick={() => navigate("/register")}
-          className={`w-full py-4 rounded-2xl font-semibold text-sm transition-all ${
-            isDark
-              ? "bg-black text-white border border-white hover:bg-white/10"
-              : "bg-blue-500 text-white border border-blue-400 hover:bg-blue-400"
-          }`}
+          className="h-12 w-full rounded-[10px] border border-primary/35 bg-surface text-sm font-bold text-primary transition hover:bg-primary-light"
         >
-          Regístrate
+          Crear cuenta
+        </button>
+        <button
+          onClick={() => navigate("/register/company")}
+          className="text-center text-xs font-medium text-muted transition hover:text-primary"
+        >
+          ¿Eres una empresa? Registra tu empresa
         </button>
       </div>
     </div>
@@ -130,110 +124,77 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-blue-950 flex transition-colors duration-300">
-      {/* Left blue panel (desktop only) */}
-      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-blue-600 to-blue-800 flex-col justify-between p-12">
-        <Logo size="lg" />
-        <div>
-          <h2 className="font-display text-4xl text-white font-bold leading-tight mb-4">
-            Encuentra el empleo
-            <br />
-            que se adapta a tu vida.
-          </h2>
-          <ul className="space-y-3">
-            {[
-              "Vacantes verificadas por empresas reales",
-              "Postúlate con un solo clic",
-              "Notificaciones del estado de tu proceso",
-            ].map((t) => (
-              <li
-                key={t}
-                className="flex items-center gap-2 text-blue-100 text-sm"
-              >
-                <span className="text-green-400">✓</span> {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-blue-300 text-xs">
-          © 2026 EmpleoNow · Todos los derechos reservados
+    <AuthLayout
+      title="Bienvenido de nuevo"
+      subtitle="Ingresa tus credenciales para continuar."
+      heroTitle="Encuentra el empleo que se adapta a tu vida."
+      benefits={[
+        "Vacantes verificadas por empresas reales",
+        "Postúlate con un solo clic",
+        "Notificaciones del estado de tu proceso",
+      ]}
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <AuthTextField
+          label="Correo electrónico"
+          icon="mail"
+          type="email"
+          autoComplete="email"
+          placeholder="ejemplo@gmail.com"
+          value={email}
+          onChange={setEmail}
+        />
+        <AuthTextField
+          label="Contraseña"
+          icon="lock"
+          type="password"
+          autoComplete="current-password"
+          placeholder="••••••••"
+          value={password}
+          onChange={setPassword}
+        />
+
+        <button
+          type="button"
+          onClick={() => navigate("/forgot-password")}
+          className="-mt-1 self-end text-xs font-semibold text-primary hover:underline"
+        >
+          ¿Olvidaste tu contraseña?
+        </button>
+
+        <Turnstile onToken={setTurnstileToken} resetSignal={turnstileReset} />
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-12 w-full rounded-[10px] bg-primary text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-55"
+        >
+          {loading ? "Ingresando..." : "Iniciar sesión"}
+        </button>
+
+        {error && <ErrorBanner message={error} />}
+
+        <Divider label="o continúa con" />
+        <SocialButtons />
+
+        <p className="text-center text-xs text-muted">
+          ¿No tienes cuenta?{" "}
+          <button
+            type="button"
+            onClick={() => navigate("/register")}
+            className="font-semibold text-primary hover:underline"
+          >
+            Regístrate aquí
+          </button>
         </p>
-      </div>
-
-      {/* Right panel / form */}
-      <div className="flex-1 flex items-center justify-center p-6 relative">
-
-        <div className="w-full max-w-sm">
-          {/* Logo — large, centered, top of form on all viewports */}
-          <div className="flex justify-center mb-6">
-            <Logo size="lg" />
-          </div>
-
-          <h2 className="font-display text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-            Bienvenido
-          </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-            Ingresa tus credenciales para continuar.
-          </p>
-
-          <div className="flex flex-col gap-4">
-            <Input
-              label="Correo electrónico"
-              placeholder="ejemplo@gmail.com"
-              value={email}
-              onChange={setEmail}
-            />
-            <div className="flex flex-col gap-1">
-              <Input
-                label="Contraseña"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={setPassword}
-              />
-              <button
-                onClick={() => navigate("/forgot-password")}
-                className="text-xs text-blue-600 text-right hover:underline"
-              >
-                ¿Olvidaste tu contraseña?
-              </button>
-            </div>
-
-            <Turnstile onToken={setTurnstileToken} resetSignal={turnstileReset} />
-
-<button
-              onClick={submit}
-              disabled={loading}
-              className="w-full py-3.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-all shadow-sm disabled:opacity-60"
-            >
-              {loading ? "INGRESANDO..." : "CONTINUAR"}
-            </button>
-
-            {error && (
-              <p className="text-xs text-red-600 bg-red-50 dark:bg-red-900/30 rounded-xl px-3 py-2">{error}</p>
-            )}
-
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-600" />
-              <span className="text-xs text-slate-400">síguenos en</span>
-              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-600" />
-            </div>
-
-            <SocialButtons />
-
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-              ¿No tienes cuenta?{" "}
-              <button
-                onClick={() => navigate("/register")}
-                className="text-blue-600 font-medium hover:underline"
-              >
-                Regístrate aquí
-              </button>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+      </form>
+    </AuthLayout>
   )
 }
 
@@ -261,8 +222,7 @@ export function RegisterScreen() {
       const nombres = parts[0]
       const apellidos = parts.slice(1).join(" ") || "."
       await register(nombres, apellidos, email.trim(), password, turnstileToken || undefined)
-      // La redirección a /candidate/complete-profile la hace <PublicOnly />:
-      // así no compite con el cambio de estado del usuario recién creado.
+      // La redirección a /candidate/complete-profile la hace <PublicOnly />.
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "No se pudo crear la cuenta")
       setTurnstileReset((n) => n + 1)
@@ -272,173 +232,151 @@ export function RegisterScreen() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-blue-950 flex transition-colors duration-300">
-      {/* Left blue panel (desktop only) */}
-      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-blue-600 to-blue-800 flex-col justify-between p-12">
-        <Logo size="lg" />
-        <div>
-          <h2 className="font-display text-4xl text-white font-bold leading-tight mb-4">
-            Crea tu perfil en
-            <br />
-            menos de dos minutos.
-          </h2>
-          <ul className="space-y-3">
-            {[
-              "Registro 100% gratuito",
-              "Tu información siempre segura",
-              "Soporte para candidatos",
-            ].map((t) => (
-              <li
-                key={t}
-                className="flex items-center gap-2 text-blue-100 text-sm"
-              >
-                <span className="text-green-400">✓</span> {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-blue-300 text-xs">© 2026 EmpleoNow</p>
-      </div>
+    <AuthLayout
+      title="Crea tu perfil"
+      subtitle="Solo te tomará un par de minutos."
+      heroTitle="Tu próximo empleo empieza aquí."
+      heroText="Crea tu perfil gratuito, agrega tu experiencia y postúlate con un solo clic."
+      backAction={
+        <button
+          type="button"
+          onClick={() => navigate("/login")}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+        >
+          ← Iniciar sesión
+        </button>
+      }
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <AuthTextField
+          label="Nombre completo"
+          icon="user"
+          autoComplete="name"
+          placeholder="Juan Pérez"
+          value={name}
+          onChange={setName}
+        />
+        <AuthTextField
+          label="Correo electrónico"
+          icon="mail"
+          type="email"
+          autoComplete="email"
+          placeholder="ejemplo@gmail.com"
+          value={email}
+          onChange={setEmail}
+        />
+        <AuthTextField
+          label="Contraseña"
+          icon="lock"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Mínimo 8 caracteres"
+          value={password}
+          onChange={setPassword}
+        />
 
-      {/* Right panel / form */}
-      <div className="flex-1 flex items-center justify-center p-6 relative">
+        <Turnstile onToken={setTurnstileToken} resetSignal={turnstileReset} />
 
-        <div className="w-full max-w-sm">
-          {/* Logo — large, centered, top of form */}
-          <div className="flex justify-center mb-6">
-            <Logo size="lg" />
-          </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-12 w-full rounded-[10px] bg-primary text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-55"
+        >
+          {loading ? "Creando cuenta..." : "Crear cuenta"}
+        </button>
 
+        {error && <ErrorBanner message={error} />}
+
+        <Divider label="o continúa con" />
+        <SocialButtons />
+
+        <div className="border-t border-border pt-4">
           <button
-            onClick={() => navigate("/login")}
-            className="flex items-center gap-1 text-slate-500 dark:text-slate-400 text-sm mb-6 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
+            type="button"
+            onClick={() => navigate("/register/company")}
+            className="h-11 w-full rounded-[10px] border border-accent/50 text-sm font-semibold text-accent transition hover:bg-primary-light"
           >
-            ← Iniciar sesión
+            Registrar mi empresa
           </button>
-
-          <h2 className="font-display text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-            Crea tu perfil
-          </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-            Solo te tomará un par de minutos.
-          </p>
-
-          <div className="flex flex-col gap-4">
-            <Input
-              label="Nombre completo"
-              placeholder="Juan Pérez"
-              value={name}
-              onChange={setName}
-            />
-            <Input
-              label="Correo electrónico"
-              placeholder="ejemplo@gmail.com"
-              value={email}
-              onChange={setEmail}
-            />
-            <Input
-              label="Contraseña"
-              type="password"
-              placeholder="1234ejemplo"
-              value={password}
-              onChange={setPassword}
-            />
-
-            <Turnstile onToken={setTurnstileToken} resetSignal={turnstileReset} />
-
-<button
-              onClick={submit}
-              disabled={loading}
-              className="w-full py-3.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-all disabled:opacity-60"
-            >
-              {loading ? "CREANDO..." : "CONTINUAR → COMPLETAR PERFIL"}
-            </button>
-
-            {error && (
-              <p className="text-xs text-red-600 bg-red-50 dark:bg-red-900/30 rounded-xl px-3 py-2">{error}</p>
-            )}
-
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-600" />
-              <span className="text-xs text-slate-400">síguenos en</span>
-              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-600" />
-            </div>
-            <SocialButtons />
-
-            <div className="border-t border-slate-100 dark:border-slate-700 pt-4">
-              <button
-                onClick={() => navigate("/register/company")}
-                className="w-full py-3 text-sm text-blue-600 dark:text-blue-400 font-medium border border-blue-200 dark:border-blue-700 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/40 transition-all"
-              >
-                Registrar mi empresa
-              </button>
-            </div>
-          </div>
         </div>
-      </div>
-    </div>
+      </form>
+    </AuthLayout>
   )
 }
 
-/* ─── Forgot Password ─────────────────────────────────────────── */
+/* ─── Forgot Password ────────────────────────────────────────── */
 export function ForgotPasswordScreen() {
   const navigate = useNavigate()
   const [email, setEmail] = useState("")
   const [sent, setSent] = useState(false)
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-blue-950 flex items-center justify-center p-6 transition-colors duration-300">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-8">
-          <Logo size="md" />
-        </div>
-
-        {!sent ? (
-          <div className="bg-white dark:bg-blue-900/50 rounded-2xl p-8 shadow-sm border border-slate-100 dark:border-blue-800">
-            <h2 className="font-display text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">
-              ¿Olvidaste tu contraseña?
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-              Ingresa tu correo y te enviaremos instrucciones para
-              restablecerla.
-            </p>
-            <div className="flex flex-col gap-4">
-              <Input
-                label="Correo"
-                placeholder="ejemplo@gmail.com"
-                value={email}
-                onChange={setEmail}
-              />
-              <button
-                onClick={() => setSent(true)}
-                className="w-full py-3.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-all"
-              >
-                ENVIAR INSTRUCCIONES
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="bg-white dark:bg-blue-900/50 rounded-2xl p-8 shadow-sm border border-slate-100 dark:border-blue-800 text-center">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-3xl">✉️</span>
-            </div>
-            <h2 className="font-display text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">
-              Revisa tu correo
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm">
-              Te enviamos instrucciones a{" "}
-              <strong>{email || "tu correo"}</strong>.
-            </p>
-          </div>
-        )}
-
+    <AuthLayout
+      title={sent ? "Revisa tu correo" : "Recupera tu acceso"}
+      subtitle={
+        sent
+          ? "Te enviamos instrucciones para restablecer tu contraseña."
+          : "Ingresa tu correo y te enviaremos instrucciones."
+      }
+      heroTitle="Tu cuenta segura, tu proceso sin pausas."
+      heroText="Recuperar el acceso toma menos de un minuto. Tus datos y postulaciones siguen intactos."
+      backAction={
         <button
+          type="button"
           onClick={() => navigate("/login")}
-          className="mt-4 w-full text-center text-sm text-blue-600 hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
         >
-          Volver a iniciar sesión
+          ← Volver a iniciar sesión
         </button>
-      </div>
-    </div>
+      }
+    >
+      {sent ? (
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-5 grid h-16 w-16 place-items-center rounded-full border border-accent/40 bg-primary-light text-2xl text-primary">
+            ✉
+          </div>
+          <p className="text-sm text-muted">
+            Enviamos las instrucciones a <strong className="text-text">{email || "tu correo"}</strong>.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSent(false)}
+            className="mt-6 h-11 w-full rounded-[10px] border border-border text-sm font-semibold text-text hover:bg-surface-alt"
+          >
+            Usar otro correo
+          </button>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setSent(true)
+          }}
+        >
+          <AuthTextField
+            label="Correo electrónico"
+            icon="mail"
+            type="email"
+            autoComplete="email"
+            placeholder="ejemplo@gmail.com"
+            value={email}
+            onChange={setEmail}
+          />
+          <button
+            type="submit"
+            className="h-12 w-full rounded-[10px] bg-primary text-sm font-bold text-white transition hover:bg-primary-dark"
+          >
+            Enviar instrucciones
+          </button>
+        </form>
+      )}
+    </AuthLayout>
   )
 }

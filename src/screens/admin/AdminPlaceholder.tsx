@@ -17,23 +17,23 @@ export default function AdminPlaceholder() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="flex items-center justify-between px-4 lg:px-8 py-4 border-b border-slate-100 bg-white">
+    <div className="min-h-screen bg-bg flex flex-col">
+      <header className="flex items-center justify-between px-4 lg:px-8 py-4 border-b border-border bg-surface">
         <Logo size="sm" />
         <div className="flex items-center gap-4">
-          <button onClick={doLogout} className="text-xs font-medium text-slate-500 hover:text-red-500">
+          <button onClick={doLogout} className="text-xs font-medium text-muted hover:text-danger">
             Cerrar sesión
           </button>
         </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md text-center bg-white border border-slate-100 rounded-2xl p-10">
-          <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl">
+        <div className="app-card w-full max-w-md text-center p-10">
+          <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-primary-light text-primary flex items-center justify-center text-2xl">
             🛠️
           </div>
-          <h1 className="font-display font-bold text-xl text-slate-800">Panel de administración</h1>
-          <p className="text-sm text-slate-500 mt-2">
+          <h1 className="font-display font-bold text-xl text-text">Panel de administración</h1>
+          <p className="text-sm text-muted mt-2">
             Estamos construyendo la moderación de empresas y vacantes. Esta sección estará disponible
             muy pronto.
           </p>

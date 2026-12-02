@@ -25,6 +25,7 @@ interface AuthContextValue {
     turnstileToken?: string;
   }) => Promise<void>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -76,6 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           clearOnboardingHandled();
           setUser(null);
         }
+      },
+      async refreshUser() {
+        const { user: me } = await api.me();
+        setUser(me);
       },
     }),
     [user, loading],

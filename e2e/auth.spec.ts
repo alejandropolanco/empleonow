@@ -6,7 +6,7 @@ async function loginUI(page: Page, email: string, password = PASSWORD) {
   await page.goto('/login')
   await page.getByPlaceholder('ejemplo@gmail.com').fill(email)
   await page.locator('input[type="password"]').fill(password)
-  await page.getByRole('button', { name: /CONTINUAR/i }).click()
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click()
 }
 
 test.describe('autenticación', () => {
@@ -37,8 +37,8 @@ test.describe('registro y onboarding', () => {
 
     await page.getByPlaceholder('Juan Pérez').fill('Nuevo Usuario')
     await page.getByPlaceholder('ejemplo@gmail.com').fill(email)
-    await page.getByPlaceholder('1234ejemplo').fill(PASSWORD)
-    await page.getByRole('button', { name: /COMPLETAR PERFIL/i }).click()
+    await page.getByPlaceholder('Mínimo 8 caracteres').fill(PASSWORD)
+    await page.getByRole('button', { name: /Crear cuenta/i }).click()
 
     // El registro debe aterrizar en completar perfil (no directo a la app)
     await expect(page).toHaveURL(/candidate\/complete-profile/, { timeout: 20000 })
@@ -57,11 +57,11 @@ test.describe('registro y onboarding', () => {
     await page.goto('/register')
     await page.getByPlaceholder('Juan Pérez').fill('Omitir Perfil')
     await page.getByPlaceholder('ejemplo@gmail.com').fill(email)
-    await page.getByPlaceholder('1234ejemplo').fill(PASSWORD)
-    await page.getByRole('button', { name: /COMPLETAR PERFIL/i }).click()
+    await page.getByPlaceholder('Mínimo 8 caracteres').fill(PASSWORD)
+    await page.getByRole('button', { name: /Crear cuenta/i }).click()
 
     await expect(page).toHaveURL(/candidate\/complete-profile/, { timeout: 20000 })
-    await page.getByRole('button', { name: /Omitir/i }).click()
+    await page.getByRole('button', { name: 'Omitir por ahora' }).click()
     await expect(page).toHaveURL(/\/candidate\/desktop/, { timeout: 20000 })
 
     // Al volver a una ruta pública no debe rebotar al onboarding

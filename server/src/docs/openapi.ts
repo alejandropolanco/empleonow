@@ -160,6 +160,29 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Perfil actualizado }
+  /profile/photo:
+    post:
+      tags: [Perfil]
+      summary: Sube la foto de perfil (PNG, JPG o WebP, máx. 2 MB)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        '201': { description: Foto guardada }
+        '400': { description: Imagen inválida o demasiado grande }
+    delete:
+      tags: [Perfil]
+      summary: Elimina la foto de perfil
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Foto eliminada }
   /applications:
     post:
       tags: [Postulaciones]
@@ -190,6 +213,29 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Perfil actualizado }
+  /company/profile/logo:
+    post:
+      tags: [Empresa]
+      summary: Sube el logo de la empresa (PNG, JPG o WebP, máx. 2 MB)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [logo]
+              properties:
+                logo: { type: string, format: binary }
+      responses:
+        '201': { description: Logo guardado }
+        '400': { description: Imagen inválida o demasiado grande }
+    delete:
+      tags: [Empresa]
+      summary: Elimina el logo de la empresa
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Logo eliminado }
   /company/vacancies:
     get:
       tags: [Empresa]

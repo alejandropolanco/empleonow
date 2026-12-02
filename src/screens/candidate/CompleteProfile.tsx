@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Logo from "@/components/Logo";
+import Avatar from "@/components/Avatar";
+import { PhotoUploadModal } from "@/components/PhotoUploadModal";
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { markOnboardingHandled } from "@/lib/onboarding";
@@ -8,18 +10,16 @@ import { ExperienceModal, SkillModal, type Experience, type Skill } from "./prof
 
 type SkillEntry = Skill & { kind: "technical" | "soft" };
 
-function initialsOf(nombres: string, apellidos: string) {
-  return `${nombres.charAt(0)}${apellidos.charAt(0)}`.toUpperCase();
-}
-
 /* ─── Completar perfil (onboarding tras registro) ──────────── */
 export default function CompleteProfile() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [cvName, setCvName] = useState<string | null>(null);
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<string | null>(user?.foto ?? null);
+  const [photoModal, setPhotoModal] = useState(false);
 
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [skills, setSkills] = useState<SkillEntry[]>([]);
@@ -36,6 +36,7 @@ export default function CompleteProfile() {
       .then(({ profile }) => {
         setPhone(profile.telefono);
         setAddress(profile.ubicacion);
+        setPhoto(profile.foto);
         setCvName(profile.cvFileName);
         setExperiences(profile.experiences);
         setSkills([
@@ -73,96 +74,137 @@ export default function CompleteProfile() {
     }
   };
 
+  const savePhoto = async (file: File) => {
+    const { foto } = await api.uploadPhoto(file);
+    setPhoto(foto);
+    await refreshUser();
+  };
+
+  const removePhoto = async () => {
+    await api.deletePhoto();
+    setPhoto(null);
+    await refreshUser();
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-blue-950 flex transition-colors duration-300">
-      {/* Left blue panel (desktop only) */}
-      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-blue-600 to-blue-800 flex-col justify-between p-12">
-        <Logo size="lg" />
-        <div>
-          <h2 className="font-display text-4xl text-white font-bold leading-tight mb-4">
-            Completa tu perfil
-            <br />
-            y destaca ante las empresas.
-          </h2>
-          <ul className="space-y-3">
+    <div className="grid min-h-screen bg-bg lg:grid-cols-[0.85fr_1.15fr]">
+      {/* Panel de marca */}
+      <aside className="auth-hero hidden flex-col p-10 lg:flex xl:p-12">
+        <span className="auth-orb left-[-90px] top-[-60px] h-64 w-64" aria-hidden="true" />
+        <div className="relative z-10">
+          <Logo size="lg" />
+        </div>
+        <div className="relative z-10 flex max-w-[420px] flex-1 flex-col justify-center py-12">
+          <h1 className="font-display text-[40px] font-bold leading-[1.08] tracking-[-0.025em] text-text">
+            Completa tu perfil y destaca ante las empresas.
+          </h1>
+          <ul className="mt-7 flex flex-col gap-3.5">
             {[
               "Agrega tu experiencia laboral y CV",
               "Muestra tus habilidades técnicas y blandas",
               "Facilita que los reclutadores te contacten",
-            ].map((t) => (
-              <li
-                key={t}
-                className="flex items-center gap-2 text-blue-100 text-sm"
-              >
-                <span className="text-green-400">✓</span> {t}
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-3 text-sm text-text">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-primary/50 text-[11px] font-bold text-primary">
+                  ✓
+                </span>
+                {item}
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-blue-300 text-xs">© 2026 EmpleoNow · Todos los derechos reservados</p>
-      </div>
+        <p className="relative z-10 text-xs text-muted">© 2026 EmpleoNow · Todos los derechos reservados</p>
+        <i className="auth-hero-wave w1" aria-hidden="true" />
+        <i className="auth-hero-wave w2" aria-hidden="true" />
+        <i className="auth-hero-wave w3" aria-hidden="true" />
+        <i className="auth-hero-dots" aria-hidden="true" />
+      </aside>
 
-      {/* Right panel / form */}
-      <div className="flex-1 flex flex-col items-center justify-center p-4 lg:p-12 relative bg-slate-50 dark:bg-blue-950">
-
-        <div className="w-full lg:max-w-xl flex flex-col items-center justify-center">
-          {/* Mobile Demo bar (hidden on lg) */}
-          <div className="flex lg:hidden items-center justify-between w-full max-w-sm mb-2 px-1 pt-2">
-            <button onClick={() => navigate("/register")} className="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600">← Registro</button>
-            <div className="flex items-center gap-2">
-              <button onClick={() => { markOnboardingHandled(); navigate("/candidate/desktop"); }} className="text-xs text-slate-400 hover:text-blue-600">Omitir →</button>
-            </div>
+      {/* Formulario */}
+      <section className="flex flex-col items-center px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+        <div className="w-full max-w-[680px]">
+          <div className="mb-5 flex items-center justify-between lg:hidden">
+            <Logo size="md" />
+            <button
+              onClick={() => {
+                markOnboardingHandled();
+                navigate("/candidate/desktop");
+              }}
+              className="text-xs font-medium text-muted hover:text-primary"
+            >
+              Omitir →
+            </button>
           </div>
 
-          {/* Phone frame on mobile (< lg), desktop container on lg+ */}
-          <div className="w-full max-w-sm lg:max-w-xl rounded-[44px] lg:rounded-2xl overflow-hidden shadow-2xl lg:shadow-xl border border-slate-200 dark:border-slate-700 flex flex-col bg-white dark:bg-slate-900 h-[calc(100vh-80px)] max-h-[812px] lg:h-auto lg:max-h-[85vh]">
-            {/* Header */}
-            <div className="px-5 pt-10 lg:pt-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <Logo size="sm" />
-              <h1 className="font-display font-bold text-xl text-slate-800 dark:text-slate-100 mt-3">Completar perfil</h1>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Completa tu información para que las empresas te encuentren más fácil.</p>
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="font-display text-2xl font-bold text-text">Completar perfil</h1>
+              <p className="mt-1 text-sm text-muted">
+                Completa tu información para que las empresas te encuentren más fácil.
+              </p>
+            </div>
+            <button
+              onClick={() => navigate("/register")}
+              className="self-start text-xs font-medium text-muted hover:text-primary"
+            >
+              ← Volver a registro
+            </button>
+          </div>
+
+          <div className="app-card overflow-hidden">
+            <div className="flex flex-wrap items-center gap-4 border-b border-border p-5">
+              <div className="relative">
+                <Avatar name={fullName} src={photo} size={72} />
+                <button
+                  onClick={() => setPhotoModal(true)}
+                  className="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full border-2 border-surface bg-primary text-xs text-white"
+                  aria-label="Cambiar foto de perfil"
+                >
+                  ✎
+                </button>
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate font-semibold text-text">{fullName}</h2>
+                <p className="text-xs text-muted">Candidato</p>
+                <button
+                  onClick={() => setPhotoModal(true)}
+                  className="mt-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  {photo ? "Cambiar foto" : "Subir foto de perfil"}
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
-              {/* Avatar */}
-              <div className="flex items-center gap-4">
-                <div className="relative">
-                  <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-xl">
-                    {initialsOf(user?.nombres ?? "S", user?.apellidos ?? "A")}
-                  </div>
-                  <button
-                    onClick={() => setError("La foto de perfil estará disponible pronto")}
-                    className="absolute -bottom-1 -right-1 w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs"
-                    aria-label="Cambiar foto (próximamente)"
-                  >
-                    ✎
-                  </button>
-                </div>
-                <div>
-                  <h2 className="font-bold text-slate-800 dark:text-slate-100">{fullName}</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Candidato</p>
-                </div>
-              </div>
-
+            <div className="space-y-4 p-5">
               {/* Contacto laboral */}
-              <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700">
-                <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">Contacto laboral</h3>
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs text-slate-400 dark:text-slate-400">Teléfono de contacto</label>
-                    <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="123-456-7890" className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 rounded-xl text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-400 dark:text-slate-400">Ubicación</label>
-                    <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Cll 100 #51-20" className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 rounded-xl text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  </div>
+              <div className="rounded-2xl border border-border bg-bg p-4">
+                <h3 className="app-label mb-3">Contacto laboral</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-muted">Teléfono de contacto</span>
+                    <input
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="123-456-7890"
+                      className="app-input"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-muted">Ubicación</span>
+                    <input
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="Cll 100 #51-20"
+                      className="app-input"
+                    />
+                  </label>
                 </div>
               </div>
 
               {/* CV */}
-              <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700">
-                <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">Hoja de vida (CV)</h3>
-                <label className="w-full flex items-center justify-center py-3 border-2 border-dashed border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-500 cursor-pointer transition-all">
+              <div className="rounded-2xl border border-border bg-bg p-4">
+                <h3 className="app-label mb-3">Hoja de vida (CV)</h3>
+                <label className="flex w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border px-4 py-3 text-sm text-muted transition-colors hover:border-primary/40 hover:text-primary">
                   {cvName ?? "+ Adjuntar CV"}
                   <input
                     type="file"
@@ -177,22 +219,27 @@ export default function CompleteProfile() {
                     }}
                   />
                 </label>
+                <p className="mt-2 text-[11px] text-muted">PDF o Word · máx. 5 MB</p>
               </div>
 
               {/* Experiencia */}
-              <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Experiencia laboral</h3>
-                  <button onClick={() => setExpModal(true)} className="text-xs text-blue-600 dark:text-blue-400 font-medium">+ Agregar</button>
+              <div className="rounded-2xl border border-border bg-bg p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="app-label">Experiencia laboral</h3>
+                  <button onClick={() => setExpModal(true)} className="text-xs font-semibold text-primary">
+                    + Agregar
+                  </button>
                 </div>
                 {experiences.length === 0 ? (
-                  <p className="text-xs text-slate-400">Aún no has agregado experiencia.</p>
+                  <p className="text-xs text-muted">Aún no has agregado experiencia.</p>
                 ) : (
                   <div className="space-y-2">
                     {experiences.map((e, i) => (
-                      <div key={i} className="bg-white dark:bg-slate-700 rounded-xl p-3 border border-slate-100 dark:border-slate-600">
-                        <h4 className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{e.role}</h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-300">{e.company} · {e.period}</p>
+                      <div key={i} className="rounded-xl border border-border bg-surface p-3">
+                        <h4 className="text-sm font-semibold text-text">{e.role}</h4>
+                        <p className="text-xs text-muted">
+                          {e.company} · {e.period}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -200,49 +247,61 @@ export default function CompleteProfile() {
               </div>
 
               {/* Habilidades */}
-              <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Habilidades</h3>
+              <div className="rounded-2xl border border-border bg-bg p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="app-label">Habilidades</h3>
                   <div className="flex gap-3">
-                    <button onClick={() => setSkillModal("technical")} className="text-xs text-blue-600 dark:text-blue-400 font-medium">+ Técnica</button>
-                    <button onClick={() => setSkillModal("soft")} className="text-xs text-blue-600 dark:text-blue-400 font-medium">+ Blanda</button>
+                    <button onClick={() => setSkillModal("technical")} className="text-xs font-semibold text-primary">
+                      + Técnica
+                    </button>
+                    <button onClick={() => setSkillModal("soft")} className="text-xs font-semibold text-primary">
+                      + Blanda
+                    </button>
                   </div>
                 </div>
                 {skills.length === 0 ? (
-                  <p className="text-xs text-slate-400">Aún no has agregado habilidades.</p>
+                  <p className="text-xs text-muted">Aún no has agregado habilidades.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {skills.map((s, i) => (
-                      <span key={i} className="text-xs px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">{s.name} · {s.level}</span>
+                      <span key={i} className="app-badge app-badge-primary">
+                        {s.name} · {s.level}
+                      </span>
                     ))}
                   </div>
                 )}
               </div>
 
               {error && (
-                <p className="text-xs text-red-600 bg-red-50 dark:bg-red-900/30 rounded-xl px-3 py-2">{error}</p>
+                <p className="rounded-xl bg-danger-light px-3 py-2 text-xs text-danger">{error}</p>
               )}
             </div>
 
-            {/* Guardar */}
-            <div className="px-5 pb-6 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-col gap-3 border-t border-border p-5 sm:flex-row sm:justify-end">
               <button
-                onClick={finish}
-                disabled={saving}
-                className="w-full py-4 bg-blue-600 text-white rounded-2xl font-semibold text-sm hover:bg-blue-700 transition-all disabled:opacity-60"
+                onClick={() => {
+                  markOnboardingHandled();
+                  navigate("/candidate/desktop");
+                }}
+                className="app-btn-secondary"
               >
-                {saving ? "GUARDANDO..." : "GUARDAR Y CONTINUAR"}
+                Omitir por ahora
+              </button>
+              <button onClick={finish} disabled={saving} className="app-btn-primary">
+                {saving ? "Guardando..." : "Guardar y continuar"}
               </button>
             </div>
           </div>
-
-          {/* Desktop footer actions (hidden on mobile) */}
-          <div className="hidden lg:flex items-center justify-between w-full max-w-xl mt-4 px-2">
-            <button onClick={() => navigate("/register")} className="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600">← Volver a registro</button>
-            <button onClick={() => { markOnboardingHandled(); navigate("/candidate/desktop"); }} className="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600">Omitir por ahora →</button>
-          </div>
         </div>
-      </div>
+      </section>
+
+      <PhotoUploadModal
+        open={photoModal}
+        onClose={() => setPhotoModal(false)}
+        initialUrl={photo}
+        onSave={savePhoto}
+        onRemove={removePhoto}
+      />
 
       {expModal && (
         <ExperienceModal

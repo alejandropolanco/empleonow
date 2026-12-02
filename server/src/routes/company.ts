@@ -1,10 +1,12 @@
 import { Router } from 'express'
+import type { RequestHandler } from 'express'
 import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { asyncHandler, AppError } from '../lib/errors.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { validate } from '../middleware/validate.js'
+import { saveImage, uploadImage } from '../lib/upload.js'
 import {
   formatRelative,
   serializeCompanyApplicant,
@@ -149,6 +151,32 @@ router.patch(
   asyncHandler(async (req, res) => {
     const data = req.body as z.infer<typeof profileSchema>
     await prisma.empresa.update({ where: { id: req.auth!.id }, data })
+    res.json({ company: await loadCompanyProfile(req.auth!.id) })
+  }),
+)
+
+const handleLogoUpload: RequestHandler = (req, res, next) => {
+  uploadImage.single('logo')(req, res, (err: unknown) => {
+    if (err) return next(new AppError(400, 'UPLOAD', err instanceof Error ? err.message : 'Error al subir el logo'))
+    next()
+  })
+}
+
+router.post(
+  '/profile/logo',
+  handleLogoUpload,
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw new AppError(400, 'VALIDATION', 'Sube una imagen PNG, JPG o WebP')
+    const { url } = await saveImage(req.file, 'logos')
+    await prisma.empresa.update({ where: { id: req.auth!.id }, data: { logo: url } })
+    res.status(201).json({ company: await loadCompanyProfile(req.auth!.id) })
+  }),
+)
+
+router.delete(
+  '/profile/logo',
+  asyncHandler(async (req, res) => {
+    await prisma.empresa.update({ where: { id: req.auth!.id }, data: { logo: null } })
     res.json({ company: await loadCompanyProfile(req.auth!.id) })
   }),
 )
