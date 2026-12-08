@@ -618,10 +618,10 @@ function ApplicantsSection({
                   key={a.id}
                   onClick={() => setSelected(a)}
                   className={`w-full text-left app-card border p-4 lg:p-5 flex flex-wrap items-center gap-3 transition-colors ${
-                    selected?.id === a.id ? "border-primary/30" : "border-border hover:border-primary/25"
+                    selected?.id === a.id ? "app-list-item-selected" : "border-border hover:border-primary/25"
                   }`}
                 >
-                  <div className="w-11 h-11 rounded-full bg-primary-light text-primary flex items-center justify-center font-bold shrink-0">
+                  <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold shrink-0 ${selected?.id === a.id ? "bg-primary text-white" : "bg-primary-light text-primary"}`}>
                     {a.foto ? (
                       <img src={a.foto} alt={a.name} className="h-full w-full rounded-full object-cover" />
                     ) : (

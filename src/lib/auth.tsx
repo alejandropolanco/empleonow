@@ -95,6 +95,13 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
+export function useAuthStatus(): { status: "loading" | "authenticated" | "anonymous"; user: AuthUser | null } {
+  const { user, loading } = useAuth();
+  if (loading) return { status: "loading", user: null };
+  if (user) return { status: "authenticated", user };
+  return { status: "anonymous", user: null };
+}
+
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return null;

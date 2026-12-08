@@ -37,20 +37,23 @@ function StatusBadge({ status }: { status: string }) {
 
 
 /* ─── Header ─────────────────────────────────────────────── */
-function Header({ title, subtitle, searchValue, onSearch }: {
+function Header({ title, subtitle, searchValue, onSearch, compact = false }: {
   title: string;
   subtitle?: string;
   searchValue?: string;
   onSearch?: (s: string) => void;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 lg:px-8 py-4 lg:py-5 border-b border-border bg-surface">
-      <div>
-        <h1 className="font-display font-bold text-lg lg:text-xl text-text">{title}</h1>
-        {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
-      </div>
+    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-surface ${compact ? "px-4 py-3" : "px-4 lg:px-8 py-4 lg:py-5"}`}>
+      {!compact && (
+        <div>
+          <h1 className="font-display font-bold text-lg lg:text-xl text-text">{title}</h1>
+          {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
+        </div>
+      )}
       {onSearch && (
-        <div className="flex items-center gap-3 bg-bg border border-border rounded-xl px-3 py-2 w-full sm:w-64">
+        <div className={`flex items-center gap-3 bg-bg border border-border rounded-xl px-3 py-2 w-full ${compact ? "sm:w-full" : "sm:w-64"}`}>
           <svg className="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" strokeLinecap="round" /></svg>
           <input
             className="flex-1 bg-transparent text-sm text-text placeholder:text-muted outline-none"
@@ -127,8 +130,14 @@ function OffersSection({ vacancies, onRefresh, preselect }: {
     <div className="flex flex-1 min-h-0 relative">
       {/* List */}
       <div className={`flex flex-col border-r border-border min-w-0 ${selected ? "hidden lg:flex lg:w-96" : "flex-1"}`}>
-        <Header title="Ofertas" subtitle="Explora las vacantes disponibles y filtra según lo que buscas." searchValue={search} onSearch={setSearch} />
-        <div className="px-4 lg:px-6 py-3 flex gap-2 flex-wrap border-b border-border bg-surface">
+        <Header
+          title="Ofertas"
+          subtitle={selected ? undefined : "Explora las vacantes disponibles y filtra según lo que buscas."}
+          searchValue={search}
+          onSearch={setSearch}
+          compact={Boolean(selected)}
+        />
+        <div className={`px-4 lg:px-6 flex gap-2 flex-wrap border-b border-border bg-surface ${selected ? "py-2.5" : "py-3"}`}>
           {filters.map((f) => (
             <button key={f} onClick={() => setFilter(filter === f ? null : f)} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${filter === f ? "bg-primary text-white border-primary" : "bg-surface text-muted border-border hover:border-primary/40"}`}>{f}</button>
           ))}
@@ -144,14 +153,14 @@ function OffersSection({ vacancies, onRefresh, preselect }: {
               <button
                 key={v.id}
                 onClick={() => { setSelected(v); setNotice(null); }}
-                className={`w-full text-left app-card p-4 shadow-sm border transition-all hover:shadow-md ${selected?.id === v.id ? "border-primary ring-1 ring-primary/30" : "border-border hover:border-primary/25"}`}
+                className={`w-full text-left app-card p-4 shadow-sm border transition-all hover:shadow-md ${selected?.id === v.id ? "app-list-item-selected" : "border-border hover:border-primary/25"}`}
               >
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 bg-primary-light rounded-xl flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">{v.company.charAt(0)}</div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between">
                       <h3 className="font-semibold text-text text-sm">{v.title}</h3>
-                      <span className={`text-xs px-2 py-0.5 rounded-full ml-2 flex-shrink-0 ${v.type === "Tiempo completo" ? "bg-primary-light text-primary" : "bg-primary-light text-primary"}`}>{v.type}</span>
+                      <span className="text-xs px-2 py-0.5 rounded-full ml-2 flex-shrink-0 bg-primary-light text-primary">{v.type}</span>
                     </div>
                     <p className="text-xs text-muted">{v.company} · {v.location.split(",")[0]}</p>
                     <div className="flex items-center gap-2 mt-1">

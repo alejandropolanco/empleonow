@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { SplashScreen, LoginScreen, RegisterScreen, ForgotPasswordScreen } from "@/screens/auth/AuthScreens";
+import { SplashLoaderScreen, SplashScreen, LoginScreen, RegisterScreen, ForgotPasswordScreen } from "@/screens/auth/AuthScreens";
 import DesktopCandidate from "@/screens/candidate/DesktopCandidate";
 import CompleteProfile from "@/screens/candidate/CompleteProfile";
 import CompanyRegister from "@/screens/company/CompanyRegister";
@@ -12,7 +12,8 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<PublicOnly><SplashScreen /></PublicOnly>} />
+          <Route path="/" element={<SplashLoaderScreen />} />
+          <Route path="/inicio" element={<PublicOnly><SplashScreen /></PublicOnly>} />
           <Route path="/login" element={<PublicOnly><LoginScreen /></PublicOnly>} />
           <Route path="/register" element={<PublicOnly><RegisterScreen /></PublicOnly>} />
           <Route path="/register/company" element={<PublicOnly><CompanyRegister /></PublicOnly>} />
