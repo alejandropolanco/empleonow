@@ -23,7 +23,8 @@ interface AuthContextValue {
     telefono?: string;
     sector?: string;
     turnstileToken?: string;
-  }) => Promise<void>;
+    documents: File[];
+  }) => Promise<{ pending: boolean; message: string }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -67,7 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async registerCompany(input) {
         const data = await api.registerCompany(input);
-        setUser(data.user);
+        // Registro de empresa queda pendiente: no hay sesión.
+        return { pending: Boolean(data.pending), message: data.message };
       },
       async logout() {
         try {

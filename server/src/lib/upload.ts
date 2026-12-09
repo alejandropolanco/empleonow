@@ -20,6 +20,16 @@ const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_MIME = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 
+const ALLOWED_DOC_MIME = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+])
+const MAX_DOCS = 5
+
 /**
  * El archivo se mantiene en memoria hasta validar sus magic bytes. Así no
  * escribimos en disco contenido que solo dice ser PDF/Word por su MIME.
@@ -43,6 +53,19 @@ export const uploadImage = multer({
   fileFilter: (_req, file, cb) => {
     if (!ALLOWED_IMAGE_MIME.has(file.mimetype)) {
       cb(new Error('Formato de imagen no permitido (usa PNG, JPG o WebP)'))
+      return
+    }
+    cb(null, true)
+  },
+})
+
+/** Documentos legales de empresa (PDF/Word/imagen). */
+export const uploadCompanyDocs = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_BYTES, files: MAX_DOCS },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_DOC_MIME.has(file.mimetype)) {
+      cb(new Error('Formato no permitido. Usa PDF, Word, JPG, PNG o WebP'))
       return
     }
     cb(null, true)
@@ -189,6 +212,59 @@ export async function saveImage(
 
   await fs.promises.writeFile(path.join(uploadDir, filename), file.buffer, { flag: 'wx' })
   return { url: `/uploads/${filename}` }
+}
+
+
+/**
+ * Valida y guarda un documento legal de empresa (PDF/Word/imagen).
+ */
+export async function saveCompanyDocument(
+  file: Express.Multer.File,
+): Promise<{ archivo: string; nombre: string; contentType: string }> {
+  if (!file.buffer || file.size === 0) {
+    throw new AppError(400, 'UPLOAD', 'El documento está vacío')
+  }
+  if (file.size > MAX_BYTES) {
+    throw new AppError(400, 'UPLOAD', 'El documento supera el tamaño máximo de 5 MB')
+  }
+
+  const docType = detectType(file.buffer)
+  const imgType = docType ? null : detectImageType(file.buffer)
+  if (!docType && !imgType) {
+    throw new AppError(400, 'UPLOAD', 'El documento debe ser PDF, Word, JPG, PNG o WebP válido')
+  }
+
+  const ext = docType ? EXTENSIONS[docType] : IMAGE_EXTENSIONS[imgType!]
+  const contentType = docType ? CONTENT_TYPES[docType] : IMAGE_CONTENT_TYPES[imgType!]
+  const filename = `${randomUUID()}${ext}`
+  const nombre = file.originalname.slice(0, 180)
+
+  if (s3 && env.S3_BUCKET) {
+    const key = `company-docs/${filename}`
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: env.S3_BUCKET,
+        Key: key,
+        Body: file.buffer,
+        ContentType: contentType,
+        ServerSideEncryption: 'AES256',
+      }),
+    )
+    const base =
+      env.S3_PUBLIC_URL?.replace(/\/$/, '') ??
+      `https://${env.S3_BUCKET}.s3.${env.S3_REGION ?? 'us-east-1'}.amazonaws.com`
+    return { archivo: `${base}/${key}`, nombre, contentType }
+  }
+
+  await fs.promises.writeFile(path.join(uploadDir, filename), file.buffer, { flag: 'wx' })
+  return { archivo: `/uploads/${filename}`, nombre, contentType }
+}
+
+/** Resuelve la ruta local de un archivo guardado en /uploads. */
+export function resolveUploadPath(storedPath: string): string | null {
+  if (!storedPath.startsWith('/uploads/')) return null
+  const name = path.basename(storedPath)
+  return path.join(uploadDir, name)
 }
 
 export { uploadDir }

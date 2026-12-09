@@ -185,6 +185,57 @@ export interface CompanyApplicant {
   softSkills: { id: number; name: string; level: string }[];
 }
 
+export interface AdminDocument {
+  id: number;
+  name: string;
+  fileName: string;
+  uploadedAt: string;
+  downloadUrl: string;
+}
+
+export interface AdminCompanyRow {
+  id: number;
+  name: string;
+  nit: string;
+  sector: string;
+  contact: string;
+  telefono?: string;
+  direccion?: string;
+  vacancies: number;
+  status: string;
+  statusRaw: string;
+  documents: AdminDocument[];
+}
+
+export interface AdminUserRow {
+  id: number;
+  type: "postulante" | "empresa" | "admin";
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+  statusRaw: string;
+  createdAt?: string;
+  editable: boolean;
+}
+
+export interface AdminDashboardResponse {
+  stats: {
+    totalUsers: number;
+    candidates: number;
+    companies: number;
+    admins: number;
+    activeCompanies: number;
+    pendingCompanies: number;
+    suspendedCompanies: number;
+    activeVacancies: number;
+    totalApplications: number;
+    pendingReviews: number;
+  };
+  recent: { id: string; text: string; time: string; tone: string }[];
+  pendingCompanies: Array<{ id: number; name: string; nit: string; sector: string; email: string; requestedLabel: string; documents: AdminDocument[] }>;
+}
+
 export type CompanyVacancyInput = {
   title: string;
   area?: string;
@@ -225,13 +276,18 @@ export const api = {
     telefono?: string;
     sector?: string;
     turnstileToken?: string;
-  }): Promise<{ user: AuthUser; accessToken: string }> {
-    const res = await request<{ user: AuthUser; accessToken: string }>("/auth/register-company", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-    setAccessToken(res.accessToken);
-    return res;
+    documents: File[];
+  }): Promise<{ pending: boolean; message: string; company: { id: number; nombreEmpresa: string; correo: string; estado: string } }> {
+    const form = new FormData();
+    form.append("nombreEmpresa", data.nombreEmpresa);
+    form.append("nit", data.nit);
+    form.append("correo", data.correo);
+    form.append("contrasena", data.contrasena);
+    if (data.telefono) form.append("telefono", data.telefono);
+    if (data.sector) form.append("sector", data.sector);
+    if (data.turnstileToken) form.append("turnstileToken", data.turnstileToken);
+    for (const file of data.documents) form.append("documents", file);
+    return request("/auth/register-company", { method: "POST", body: form });
   },
   logout(): Promise<void> {
     return request<void>("/auth/logout", { method: "POST" });
@@ -354,6 +410,19 @@ export const api = {
   },
   companyNotifications(): Promise<{ notifications: AppNotification[] }> {
     return request("/company/notifications");
+  },
+
+  // Admin
+  async getAdminDashboard(): Promise<AdminDashboardResponse> { return request("/admin/dashboard"); },
+  async getAdminUsers(params?: { role?: string; status?: string; q?: string }): Promise<{ users: AdminUserRow[] }> { return request(`/admin/users${qs({ role: params?.role, status: params?.status, q: params?.q })}`); },
+  async updateAdminUserStatus(type: "postulante" | "empresa", id: number, status: string): Promise<{ user: { id: number; type: string; status: string } }> { return request(`/admin/users/${type}/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }); },
+  async getAdminCompanies(params?: { status?: string; q?: string }): Promise<{ companies: AdminCompanyRow[] }> { return request(`/admin/companies${qs({ status: params?.status, q: params?.q })}`); },
+  async getAdminCompany(id: number): Promise<{ company: AdminCompanyRow }> { return request(`/admin/companies/${id}`); },
+  async updateAdminCompanyStatus(id: number, status: string): Promise<{ company: { id: number; status: string } }> { return request(`/admin/companies/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }); },
+  async downloadAdminDocument(companyId: number, docId: number, name: string): Promise<void> {
+    const res = await fetch(`/api/admin/companies/${companyId}/documents/${docId}/download`, { headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {}, credentials: "include" });
+    if (!res.ok) throw new ApiError(res.status, "DOWNLOAD", "No se pudo descargar el documento");
+    const blob = await res.blob(); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = name || "documento"; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   },
 
   // Notificaciones

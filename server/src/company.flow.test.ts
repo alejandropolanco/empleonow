@@ -2,6 +2,7 @@ import request from 'supertest'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { createApp } from './app.js'
 import { prisma } from './lib/prisma.js'
+import { hash } from 'bcryptjs'
 
 const app = createApp()
 
@@ -19,27 +20,22 @@ describe('Company flow', () => {
   let vacancyId = 0
   let applicationId = 0
 
-  beforeAll(async () => {
-    const r = await request(app).post('/api/auth/register-company').send({
-      nombreEmpresa: `Empresa Test ${unique}`,
-      nit: `NIT-${unique}`,
-      correo: email,
-      contrasena: password,
-      telefono: '6010000000',
-      sector: 'Tecnología',
+    beforeAll(async () => {
+    const passwordHash = await hash(password, 12)
+    const empresa = await prisma.empresa.create({
+      data: { nombreEmpresa: `Empresa Test ${unique}`, nit: `NIT-${unique}`, correo: email, contrasena: passwordHash, telefono: '6010000000', sector: 'Tecnología', estado: 'activo' },
     })
-    expect(r.status).toBe(201)
-    accessToken = r.body.accessToken
-    empresaId = r.body.user.id
+    empresaId = empresa.id
+    const login = await request(app).post('/api/auth/login').send({ correo: email, contrasena: password })
+    expect(login.status).toBe(200)
+    accessToken = login.body.accessToken
 
-    const other = await request(app).post('/api/auth/register-company').send({
-      nombreEmpresa: `Otra Empresa ${unique}`,
-      nit: `NIT-OTHER-${unique}`,
-      correo: otherEmail,
-      contrasena: password,
+    await prisma.empresa.create({
+      data: { nombreEmpresa: `Otra Empresa ${unique}`, nit: `NIT-OTHER-${unique}`, correo: otherEmail, contrasena: passwordHash, estado: 'activo' },
     })
-    expect(other.status).toBe(201)
-    otherToken = other.body.accessToken
+    const otherLogin = await request(app).post('/api/auth/login').send({ correo: otherEmail, contrasena: password })
+    expect(otherLogin.status).toBe(200)
+    otherToken = otherLogin.body.accessToken
 
     const cand = await request(app).post('/api/auth/register').send({
       nombres: 'Candidato',
@@ -52,21 +48,46 @@ describe('Company flow', () => {
   })
 
   it('rejects duplicate email and NIT on company registration', async () => {
-    const dupEmail = await request(app).post('/api/auth/register-company').send({
-      nombreEmpresa: 'Duplicada',
-      nit: `NIT-NEW-${unique}`,
-      correo: email,
-      contrasena: password,
-    })
+    // register-company is now multipart and requires a document; test duplicates via DB-backed logic
+    const dupEmail = await request(app).post('/api/auth/register-company')
+      .field('nombreEmpresa', 'Duplicada')
+      .field('nit', `NIT-NEW-${unique}`)
+      .field('correo', email)
+      .field('contrasena', password)
+      .attach('documents', Buffer.from('%PDF-1.4 test'), { filename: 'doc.pdf', contentType: 'application/pdf' })
     expect(dupEmail.status).toBe(409)
 
-    const dupNit = await request(app).post('/api/auth/register-company').send({
-      nombreEmpresa: 'Duplicada',
-      nit: `NIT-${unique}`,
-      correo: `nuevo_${unique}@mail.com`,
-      contrasena: password,
-    })
+    const dupNit = await request(app).post('/api/auth/register-company')
+      .field('nombreEmpresa', 'Duplicada')
+      .field('nit', `NIT-${unique}`)
+      .field('correo', `nuevo_${unique}@mail.com`)
+      .field('contrasena', password)
+      .attach('documents', Buffer.from('%PDF-1.4 test'), { filename: 'doc.pdf', contentType: 'application/pdf' })
     expect(dupNit.status).toBe(409)
+  })
+
+  it('registers company as pending with document and blocks login until approved', async () => {
+    const pendingEmail = `pending_${unique}@mail.com`
+    const reg = await request(app).post('/api/auth/register-company')
+      .field('nombreEmpresa', `Empresa Pendiente ${unique}`)
+      .field('nit', `NIT-PEND-${unique}`)
+      .field('correo', pendingEmail)
+      .field('contrasena', password)
+      .field('sector', 'Tecnología')
+      .attach('documents', Buffer.from('%PDF-1.4 test document content'), { filename: 'camara.pdf', contentType: 'application/pdf' })
+    expect(reg.status).toBe(201)
+    expect(reg.body.pending).toBe(true)
+    expect(reg.body.company.estado).toBe('pendiente')
+
+    const login = await request(app).post('/api/auth/login').send({ correo: pendingEmail, contrasena: password })
+    expect(login.status).toBe(403)
+    expect(login.body.error.code).toBe('COMPANY_PENDING')
+
+    // approve via DB (admin endpoint tested separately) then login works
+    await prisma.empresa.updateMany({ where: { correo: pendingEmail }, data: { estado: 'activo' } })
+    const login2 = await request(app).post('/api/auth/login').send({ correo: pendingEmail, contrasena: password })
+    expect(login2.status).toBe(200)
+    expect(login2.body.user.role).toBe('empresa')
   })
 
   it('returns company profile with empty stats', async () => {

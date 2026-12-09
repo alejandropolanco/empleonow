@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { compare, hash } from 'bcryptjs'
 import { z } from 'zod'
+import type { RequestHandler } from 'express'
 import { asyncHandler, AppError } from '../lib/errors.js'
 import { validate } from '../middleware/validate.js'
 import { requireAuth } from '../middleware/auth.js'
@@ -8,6 +9,7 @@ import { verifyTurnstile } from '../middleware/turnstile.js'
 import { prisma } from '../lib/prisma.js'
 import { sendMailInBackground } from '../lib/mailer.js'
 import { sha256 } from '../lib/tokens.js'
+import { saveCompanyDocument, uploadCompanyDocs } from '../lib/upload.js'
 import {
   clearRefreshCookie,
   findAccountByEmail,
@@ -46,6 +48,13 @@ const registerCompanySchema = z
   })
   .strict()
 
+const handleCompanyDocs: RequestHandler = (req, res, next) => {
+  uploadCompanyDocs.array('documents', 5)(req, res, (err: unknown) => {
+    if (err) return next(new AppError(400, 'UPLOAD', err instanceof Error ? err.message : 'Error al subir documentos'))
+    next()
+  })
+}
+
 router.post(
   '/register',
   verifyTurnstile,
@@ -54,20 +63,20 @@ router.post(
     const { nombres, apellidos, correo, contrasena } = req.body as z.infer<typeof registerSchema>
     const normalized = correo.trim().toLowerCase()
 
-    const existing = await prisma.postulante.findUnique({ where: { correo: normalized } })
+    const existing = await findAccountByEmail(normalized)
     if (existing) {
       throw new AppError(409, 'EMAIL_TAKEN', 'Ya existe una cuenta con ese correo')
     }
 
     const passwordHash = await hash(contrasena, 12)
     const postulante = await prisma.postulante.create({
-      data: { nombres, apellidos, correo: normalized, contrasena: passwordHash, estado: 'activo' },
-    })
-
-    sendMailInBackground({
-      to: normalized,
-      subject: 'Bienvenido a EmpleoNow',
-      text: `Hola ${nombres}, tu cuenta de candidato fue creada. Completa tu perfil para postularte a las vacantes disponibles.`,
+      data: {
+        nombres,
+        apellidos,
+        correo: normalized,
+        contrasena: passwordHash,
+        estado: 'activo',
+      },
     })
 
     const issued = await issueTokens(res, { role: 'postulante', profile: postulante }, req.headers['user-agent'])
@@ -77,6 +86,7 @@ router.post(
 
 router.post(
   '/register-company',
+  handleCompanyDocs,
   verifyTurnstile,
   validate(registerCompanySchema),
   asyncHandler(async (req, res) => {
@@ -84,7 +94,11 @@ router.post(
       req.body as z.infer<typeof registerCompanySchema>
     const normalized = correo.trim().toLowerCase()
 
-    // El correo es único entre todos los roles (postulante, empresa, admin).
+    const files = (req.files as Express.Multer.File[] | undefined) ?? []
+    if (files.length === 0) {
+      throw new AppError(400, 'VALIDATION', 'Debes adjuntar al menos un documento legal de la empresa')
+    }
+
     const existing = await findAccountByEmail(normalized)
     if (existing) {
       throw new AppError(409, 'EMAIL_TAKEN', 'Ya existe una cuenta con ese correo')
@@ -96,6 +110,12 @@ router.post(
     }
 
     const passwordHash = await hash(contrasena, 12)
+    const savedDocs = [] as { archivo: string; nombre: string }[]
+    for (const file of files) {
+      const saved = await saveCompanyDocument(file)
+      savedDocs.push({ archivo: saved.archivo, nombre: saved.nombre })
+    }
+
     const empresa = await prisma.empresa.create({
       data: {
         nombreEmpresa,
@@ -104,21 +124,24 @@ router.post(
         contrasena: passwordHash,
         telefono: telefono || null,
         sector: sector || null,
-        // Por ahora la empresa queda activa; la vista de "pendiente" está
-        // preparada para cuando se implemente la aprobación del admin.
-        estado: 'activo',
+        estado: 'pendiente',
+        documentos: {
+          create: savedDocs.map((d) => ({ archivo: d.archivo })),
+        },
       },
     })
 
-    const issued = await issueTokens(res, { role: 'empresa', profile: empresa }, req.headers['user-agent'])
-
-    sendMailInBackground({
+        sendMailInBackground({
       to: normalized,
-      subject: 'Tu empresa ya está en EmpleoNow',
-      text: `Hola ${nombreEmpresa}, tu cuenta de empresa fue creada. Ya puedes publicar vacantes y recibir postulaciones.`,
+      subject: 'Tu empresa está en revisión - EmpleoNow',
+      text: `Hola ${nombreEmpresa}, recibimos tu registro y documentos. Un administrador revisará tu cuenta y te notificaremos cuando sea aprobada.`,
     })
 
-    res.status(201).json(issued)
+    res.status(201).json({
+      pending: true,
+      message: 'Empresa registrada. Tu cuenta está pendiente de aprobación por un administrador.',
+      company: { id: empresa.id, nombreEmpresa: empresa.nombreEmpresa, correo: empresa.correo, estado: empresa.estado },
+    })
   }),
 )
 
@@ -136,6 +159,12 @@ router.post(
     const valid = await compare(contrasena, account.profile.contrasena)
     if (!valid) {
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos')
+    }
+    if (account.role === 'empresa' && account.profile.estado === 'pendiente') {
+      throw new AppError(403, 'COMPANY_PENDING', 'Tu empresa está en revisión. Un administrador debe aprobar tu cuenta antes de iniciar sesión.')
+    }
+    if (account.role === 'empresa' && (account.profile.estado === 'rechazado' || account.profile.estado === 'suspendido' || account.profile.estado === 'inactivo')) {
+      throw new AppError(403, 'COMPANY_INACTIVE', 'Tu cuenta de empresa no está activa. Contacta al administrador.')
     }
     if (account.profile.estado === 'inactivo') {
       throw new AppError(403, 'INACTIVE_ACCOUNT', 'Tu cuenta se encuentra inactiva')

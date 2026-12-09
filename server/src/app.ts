@@ -18,6 +18,7 @@ import applicationsRoutes from './routes/applications.js'
 import profileRoutes from './routes/profile.js'
 import companyRoutes from './routes/company.js'
 import notificationsRoutes from './routes/notifications.js'
+import adminRoutes from './routes/admin.js'
 
 export function createApp() {
   const app = express()
@@ -93,6 +94,7 @@ export function createApp() {
   app.use('/api/profile', profileRoutes)
   app.use('/api/company', companyRoutes)
   app.use('/api/notifications', notificationsRoutes)
+  app.use('/api/admin', adminRoutes)
   app.use('/uploads', express.static(uploadDir))
 
   app.get('/api/health', (_req, res) => {
